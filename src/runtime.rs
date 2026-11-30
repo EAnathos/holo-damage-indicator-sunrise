@@ -3,7 +3,7 @@
 //! The tracker and live indicators are intentionally separate from settings so
 //! world changes and disconnect can reset them without touching user preferences.
 
-use crate::config::Config;
+use crate::config::{Config, SourceKind};
 use crate::indicator::{self, Indicator};
 use crate::tracker::{DamageTracker, HealthChange};
 use std::sync::{Mutex, OnceLock};
@@ -14,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct Runtime {
     tracker: DamageTracker,
     indicators: Vec<Indicator>,
+    pending_heals: Vec<(u64, f32)>,
     tick: u64,
     seed_counter: u64,
 }
@@ -55,9 +56,57 @@ impl Runtime {
         }
     }
 
+    /// Feeds a health reading into the tracker and creates an indicator if needed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn observe_health(
+        &mut self,
+        entity_id: u64,
+        health: f32,
+        max_health: f32,
+        source: SourceKind,
+        config: &Config,
+        position: [f64; 3],
+        bounding_box_height: f64,
+        is_self: bool,
+    ) {
+        let tick = self.tick;
+        if let Some(change) = self
+            .tracker
+            .update(entity_id, health, max_health, true, source, tick)
+        {
+            self.observe(
+                change,
+                config,
+                entity_id,
+                position,
+                bounding_box_height,
+                is_self,
+            );
+        }
+    }
+
     /// Marks a critical hit for the next observed damage event.
+    #[allow(dead_code)]
     pub fn mark_critical(&mut self, entity_id: u64) {
         self.tracker.mark_critical(entity_id);
+    }
+
+    /// Queues a client-side heal event until a host can resolve its position.
+    pub fn queue_heal(&mut self, entity_id: u64, amount: f32) {
+        if amount.is_finite() && amount > 0.0 {
+            self.pending_heals.push((entity_id, amount));
+        }
+    }
+
+    /// Takes all queued heal events.
+    pub fn take_heals(&mut self) -> Vec<(u64, f32)> {
+        std::mem::take(&mut self.pending_heals)
+    }
+
+    /// Current tick, used by callers that feed the tracker directly.
+    #[allow(dead_code)]
+    pub const fn tick(&self) -> u64 {
+        self.tick
     }
 
     /// Advances one game tick and removes expired indicators.
@@ -80,6 +129,7 @@ impl Runtime {
     pub fn clear(&mut self) {
         self.tracker.clear();
         self.indicators.clear();
+        self.pending_heals.clear();
     }
 
     fn next_seed(&mut self) -> u64 {
@@ -128,5 +178,43 @@ mod tests {
         runtime.clear();
         assert_eq!(runtime.tick, 1);
         assert!(runtime.indicators().is_empty());
+    }
+
+    #[test]
+    fn health_readings_create_and_skip_indicators() {
+        let mut runtime = Runtime::default();
+        let config = Config::default();
+        runtime.observe_health(
+            1,
+            20.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            false,
+        );
+        assert!(runtime.indicators().is_empty());
+
+        runtime.observe_health(
+            1,
+            18.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            false,
+        );
+        assert_eq!(runtime.indicators().len(), 1);
+    }
+
+    #[test]
+    fn queued_heals_are_drained_once() {
+        let mut runtime = Runtime::default();
+        runtime.queue_heal(1, 2.0);
+        runtime.queue_heal(2, -1.0);
+        assert_eq!(runtime.take_heals(), vec![(1, 2.0)]);
+        assert!(runtime.take_heals().is_empty());
     }
 }

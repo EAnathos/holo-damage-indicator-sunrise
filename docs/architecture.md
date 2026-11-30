@@ -33,8 +33,21 @@ For the pinned build in `sunrise-mod.toml`:
 - `ClientHost::project` converts an entity-space anchor to NDC; the GUI layer converts that to pixels with its own size. `ClientHost::camera` supplies the position used for distance culling.
 - `DrawContext::text_scaled` preserves per-span ARGB colors, alpha fade, scale, and the shadow flag. Bold is approximated with a half-pixel second pass. A text background uses `DrawContext::fill`.
 - GUI text has no world-depth test. The projected-HUD route therefore cannot reproduce HologramAPI occlusion when `render_in_front` is disabled; the layer is placed above all HUD layers. World-space `WorldDrawContext::name_tag` would give depth/see-through behavior but cannot apply the configured scale, so it was not chosen.
+- `client_tick_post` advances animations and polls the local player's health. `entity_tick_listened` opts in to `entity_tick_post`, which polls health for other tracked entities where the client exposes it. `living_heal` supplies heal amounts; those are queued because the hook has no host for resolving entity positions. `client_level_unload` and `client_disconnecting` clear transient state.
 
-Damage, heal, and critical-hit hooks still need to be selected from the pinned hook catalog before wiring observation into `src/lib.rs`. Do not assume a NeoForge counterpart exists just because the original mod used it.
+## Client API limitations
+
+The pinned SDK has no client-side damage or critical-hit hook. `living_damage_post`, `living_incoming_damage`, `living_damage_pre`, and `critical_hit` are server-only, and `critical_hit` does not carry a target id even there. The client also keeps health for only the local player; other entities' health reads normally return `None`.
+
+Consequences for this port:
+
+- Damage amounts come from observed health deltas, as in the original, but exact damage events are unavailable. Zero-damage hits, shield-only hits, and absorption-only hits may be missed.
+- Damage source and critical flags cannot be detected on the client. Observed damage uses `SourceKind::None`, so the `SELF` and `PLAYER` source filters only show indicators when a future server-assisted port can supply a source. The critical format template is currently unused.
+- Heal indicators are produced from health deltas for the local player and from `living_heal` for other entities where that hook fires. The local player is deduplicated so a heal does not create two indicators.
+- Other entities' damage cannot be inferred from the client API. `render_living_pre` exposes the vanilla hurt flash but no amount, so it is deliberately not used to fabricate numbers.
+- `render_in_front` is stored with the settings but has no effect on GUI text, which has no world-depth test.
+
+A fully faithful port of source attribution, critical indicators, and damage on arbitrary entities would require server-side code and a clientbound custom payload. That would change the client-only architecture and is intentionally out of scope.
 
 ## Compatibility notes
 

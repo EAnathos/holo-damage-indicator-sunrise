@@ -30,11 +30,6 @@ impl Rng {
     pub fn next_f32(&mut self) -> f32 {
         ((self.next_u64() >> 40) as f32) / ((1u64 << 24) as f32)
     }
-
-    /// Returns the next value in `[min, max)`.
-    pub fn range(&mut self, min: f32, max: f32) -> f32 {
-        min + self.next_f32() * (max - min)
-    }
 }
 
 #[cfg(test)]

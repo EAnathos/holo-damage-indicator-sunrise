@@ -115,6 +115,7 @@ impl IndicatorAnimation {
     }
 
     /// Resets all transient state, used on world change or disconnect.
+    #[allow(dead_code)]
     pub fn clear(&mut self) {
         *self = Self::new(
             self.kind,

@@ -3,9 +3,11 @@
 //! Damage/heal observation, animation, text formatting, and settings live in
 //! focused modules; Sunrise hooks at the edges read settings and feed the runtime.
 use mod_api::{
-    self, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent,
-    GuiLayerDrawEvent, Hooks, HostSide, RegisterConfigsEvent, RegisterGuiLayersEvent, Registrar,
-    RegistrationContext,
+    self, ClientDisconnectingEvent, ClientLevelUnloadEvent, ClientTickPostEvent, Config,
+    ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityRef,
+    EntityTickListenedEvent, EntityTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, HostSide,
+    LivingHealEvent, LoopContext, LoopSide, RegisterConfigsEvent, RegisterGuiLayersEvent,
+    Registrar, RegistrationContext,
 };
 
 mod animation;
@@ -54,6 +56,182 @@ impl Hooks for Mod {
 
     fn gui_layer_draw(&self, host: &dyn mod_api::ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
         render::draw_layer(host, event);
+    }
+
+    fn client_tick_post(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut ClientTickPostEvent,
+    ) {
+        runtime::with(|runtime| {
+            runtime.advance_tick();
+
+            if host.local_player().is_none() {
+                runtime.clear();
+                return;
+            }
+
+            let config = settings::read(host);
+            observe_local_health(host, runtime, &config);
+            resolve_queued_heals(host, runtime, &config);
+        });
+    }
+
+    fn entity_tick_listened(&self, _host: HostSide, event: &mut EntityTickListenedEvent) {
+        event.listened = true;
+    }
+
+    fn entity_tick_post(&self, host: HostSide, event: &mut EntityTickPostEvent<'_>) {
+        let HostSide::Client(host) = host else {
+            return;
+        };
+
+        runtime::with(|runtime| {
+            let config = settings::read(host);
+            observe_tracked_entities(host, event, runtime, &config);
+        });
+    }
+
+    fn living_heal(&self, context: &dyn LoopContext, event: &mut LivingHealEvent) -> Flow {
+        if context.side() == LoopSide::Client {
+            runtime::with(|runtime| runtime.queue_heal(event.entity as u64, event.amount));
+        }
+        Flow::Continue
+    }
+
+    fn client_disconnecting(
+        &self,
+        _host: &dyn mod_api::ClientHost,
+        _event: &mut ClientDisconnectingEvent,
+    ) {
+        clear_runtime();
+    }
+
+    fn client_level_unload(
+        &self,
+        _host: &mut dyn mod_api::ClientHost,
+        _event: &mut ClientLevelUnloadEvent<'_>,
+    ) {
+        clear_runtime();
+    }
+}
+
+fn clear_runtime() {
+    let _ = runtime::with(|runtime| runtime.clear());
+}
+
+fn local_entity_id(host: &dyn mod_api::ClientHost) -> Option<u32> {
+    host.local_player().map(|player| player.entity().id())
+}
+
+fn bounding_box_height(host: &dyn mod_api::ClientHost, entity: EntityRef) -> f64 {
+    entity
+        .bounding_box(host)
+        .map(|[min, max]| (max[1] - min[1]).max(0.0))
+        .unwrap_or(1.8)
+}
+
+/// The pinned client API exposes exact health only for the local player.
+fn observe_local_health(
+    host: &dyn mod_api::ClientHost,
+    runtime: &mut runtime::Runtime,
+    config: &config::Config,
+) {
+    let Some(player) = host.local_player() else {
+        return;
+    };
+    let entity = player.entity();
+    let Some(living) = host.living(entity) else {
+        return;
+    };
+    let (Some(health), Some(max_health)) = (living.health(host), living.max_health(host)) else {
+        return;
+    };
+    let Some(position) = entity.position(host) else {
+        return;
+    };
+
+    runtime.observe_health(
+        entity.id() as u64,
+        health,
+        max_health,
+        config::SourceKind::None,
+        config,
+        position,
+        bounding_box_height(host, entity),
+        true,
+    );
+}
+
+/// Other entities are polled in case the client can read their health; when it
+/// cannot, their damage cannot be inferred from the pinned API.
+fn observe_tracked_entities(
+    host: &dyn mod_api::ClientHost,
+    event: &EntityTickPostEvent<'_>,
+    runtime: &mut runtime::Runtime,
+    config: &config::Config,
+) {
+    let local_id = local_entity_id(host);
+
+    for &id in event.entities {
+        if Some(id) == local_id {
+            continue;
+        }
+        let Some(entity) = host.entity(id) else {
+            continue;
+        };
+        let Some(living) = host.living(entity) else {
+            continue;
+        };
+        let (Some(health), Some(max_health)) = (living.health(host), living.max_health(host))
+        else {
+            continue;
+        };
+        let Some(position) = entity.position(host) else {
+            continue;
+        };
+
+        runtime.observe_health(
+            id as u64,
+            health,
+            max_health,
+            config::SourceKind::None,
+            config,
+            position,
+            bounding_box_height(host, entity),
+            false,
+        );
+    }
+}
+
+/// `living_heal` has no host, so queue the amount and resolve it on the next tick.
+fn resolve_queued_heals(
+    host: &dyn mod_api::ClientHost,
+    runtime: &mut runtime::Runtime,
+    config: &config::Config,
+) {
+    let local_id = local_entity_id(host);
+
+    for (entity_id, amount) in runtime.take_heals() {
+        if Some(entity_id as u32) == local_id {
+            // The local player's heal is already covered by the health delta.
+            continue;
+        }
+        let Some(entity) = host.entity(entity_id as u32) else {
+            continue;
+        };
+        let Some(position) = entity.position(host) else {
+            continue;
+        };
+
+        runtime.observe(
+            tracker::HealthChange::Heal { amount },
+            config,
+            entity_id,
+            position,
+            bounding_box_height(host, entity),
+            false,
+        );
     }
 }
 

@@ -4,7 +4,7 @@
 //! three format templates are read from the client TOML config in [`crate::formats`];
 //! the remaining 18 are ordinary settings here.
 
-use crate::config::{AnimationKind, Config, DamageSourceFilter};
+use crate::config::{AnimationKind, Config, DamageSourceFilter, ranges};
 use crate::formats;
 use mod_api::{ClientHost, Registrar, SettingSpec};
 
@@ -62,8 +62,18 @@ pub fn register(registrar: &mut dyn Registrar) {
         toggle("shadow", true),
         toggle("background", false),
         toggle("disable_self", true),
-        int_range("render_distance", 1, 128, 30),
-        int_range("decimal_places", 0, 5, 1),
+        int_range(
+            "render_distance",
+            ranges::RENDER_DISTANCE.0,
+            ranges::RENDER_DISTANCE.1,
+            30,
+        ),
+        int_range(
+            "decimal_places",
+            ranges::DECIMAL_PLACES.0,
+            ranges::DECIMAL_PLACES.1,
+            1,
+        ),
         toggle("damage_enable", true),
         SettingSpec::choice(
             "damage_source",
@@ -79,9 +89,20 @@ pub fn register(registrar: &mut dyn Registrar) {
             3,
         )
         .tooltip(tooltip("damage_animation")),
-        int_range("damage_lifetime", 0, 200, 30),
-        float_range("damage_offset", 0.0, 5.0, 0.05, 1.0),
-        float_range("damage_scale", 0.0, 5.0, 0.05, 1.0),
+        int_range(
+            "damage_lifetime",
+            ranges::LIFETIME.0,
+            ranges::LIFETIME.1,
+            30,
+        ),
+        float_range(
+            "damage_offset",
+            ranges::OFFSET.0,
+            ranges::OFFSET.1,
+            0.05,
+            1.0,
+        ),
+        float_range("damage_scale", ranges::SCALE.0, ranges::SCALE.1, 0.05, 1.0),
         toggle("heal_enable", true),
         SettingSpec::choice(
             "heal_animation",
@@ -90,9 +111,9 @@ pub fn register(registrar: &mut dyn Registrar) {
             1,
         )
         .tooltip(tooltip("heal_animation")),
-        int_range("heal_lifetime", 0, 200, 30),
-        float_range("heal_offset", 0.0, 5.0, 0.05, 1.0),
-        float_range("heal_scale", 0.0, 5.0, 0.05, 1.0),
+        int_range("heal_lifetime", ranges::LIFETIME.0, ranges::LIFETIME.1, 30),
+        float_range("heal_offset", ranges::OFFSET.0, ranges::OFFSET.1, 0.05, 1.0),
+        float_range("heal_scale", ranges::SCALE.0, ranges::SCALE.1, 0.05, 1.0),
     ];
     for spec in specs {
         let _ = registrar.register_setting(spec);

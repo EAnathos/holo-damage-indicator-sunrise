@@ -66,6 +66,11 @@ impl AnimationKind {
 }
 
 /// Origin of a damage event, used by [`DamageSourceFilter`].
+///
+/// The pinned client API cannot identify a damage source, so only `None` is
+/// constructed while observing clients. The other variants are kept for parity
+/// with the original logic and for a future server-assisted port.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceKind {
     /// Environmental or unknown damage with no causing entity.

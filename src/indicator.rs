@@ -5,7 +5,7 @@
 //! resulting [`Indicator`] values.
 
 use crate::animation::IndicatorAnimation;
-use crate::config::{AnimationKind, Config, SourceKind};
+use crate::config::{Config, SourceKind};
 use crate::rng::Rng;
 use crate::text::{self, StyledSpan};
 use crate::tracker::HealthChange;
@@ -20,6 +20,7 @@ pub enum IndicatorKind {
 }
 
 /// A live indicator attached to an entity id.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub struct Indicator {
     pub entity_id: u64,
@@ -140,6 +141,7 @@ pub fn create_indicator(
 }
 
 /// Converts a source entity's relationship to the local player into the filter enum.
+#[allow(dead_code)]
 pub fn source_kind(is_local_player: bool, is_player: Option<bool>) -> SourceKind {
     match (is_local_player, is_player) {
         (true, _) => SourceKind::LocalPlayer,

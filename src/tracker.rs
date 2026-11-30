@@ -45,6 +45,7 @@ impl DamageTracker {
     }
 
     /// Clears every critical marker, matching the original's global clear.
+    #[allow(dead_code)]
     pub fn clear_critical_hits(&mut self) {
         self.critical_hits.clear();
     }
