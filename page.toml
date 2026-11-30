@@ -3,5 +3,5 @@ description = "Holo Damage Indicator adds client-side damage and healing numbers
 categories = ["utility"]
 
 [[screenshots]]
-path = "page/gallery/scaffold.png"
-caption = "Project scaffold: in-game screenshot will be added with the port"
+path = "page/gallery/damage-indicator.png"
+caption = "Damage and healing indicators shown in game"
