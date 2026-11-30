@@ -30,6 +30,9 @@ For the pinned build in `sunrise-mod.toml`:
 - The three format strings cannot be Options-page settings. They are read from a generated client TOML config, `config/holo_damage_indicator_sunrise-client.toml`, via `register_configs`, `config_loading`, and `config_reloading`. Reloading is mtime-polled by the game.
 - Setting keys must be lowercase ASCII with `_`, `-`, `.`, or digits and at most 64 bytes. Label and tooltip strings are translation keys under `assets/holo_damage_indicator_sunrise/lang/en_us.json`.
 - Indicator drawing uses a mod-owned GUI layer: `register_gui_layers` adds `holo_damage_indicator_sunrise:indicators`, and `gui_layer_draw` receives a `DrawContext` for that layer.
+- `ClientHost::project` converts an entity-space anchor to NDC; the GUI layer converts that to pixels with its own size. `ClientHost::camera` supplies the position used for distance culling.
+- `DrawContext::text_scaled` preserves per-span ARGB colors, alpha fade, scale, and the shadow flag. Bold is approximated with a half-pixel second pass. A text background uses `DrawContext::fill`.
+- GUI text has no world-depth test. The projected-HUD route therefore cannot reproduce HologramAPI occlusion when `render_in_front` is disabled; the layer is placed above all HUD layers. World-space `WorldDrawContext::name_tag` would give depth/see-through behavior but cannot apply the configured scale, so it was not chosen.
 
 Damage, heal, and critical-hit hooks still need to be selected from the pinned hook catalog before wiring observation into `src/lib.rs`. Do not assume a NeoForge counterpart exists just because the original mod used it.
 

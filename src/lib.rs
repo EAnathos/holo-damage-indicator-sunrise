@@ -3,15 +3,18 @@
 //! Damage/heal observation, animation, text formatting, and settings live in
 //! focused modules; Sunrise hooks at the edges read settings and feed the runtime.
 use mod_api::{
-    self, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, Hooks,
-    HostSide, RegisterConfigsEvent, Registrar, RegistrationContext,
+    self, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent,
+    GuiLayerDrawEvent, Hooks, HostSide, RegisterConfigsEvent, RegisterGuiLayersEvent, Registrar,
+    RegistrationContext,
 };
 
 mod animation;
 mod config;
 mod formats;
 mod indicator;
+mod render;
 mod rng;
+mod runtime;
 mod settings;
 mod text;
 mod tracker;
@@ -39,6 +42,18 @@ impl Hooks for Mod {
 
     fn config_reloading(&self, _host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
         load_config(event.config);
+    }
+
+    fn register_gui_layers(
+        &self,
+        context: &RegistrationContext,
+        event: &mut RegisterGuiLayersEvent<'_>,
+    ) {
+        render::register_layer(context, event);
+    }
+
+    fn gui_layer_draw(&self, host: &dyn mod_api::ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
+        render::draw_layer(host, event);
     }
 }
 

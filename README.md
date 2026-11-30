@@ -2,16 +2,19 @@
 
 A Sunrise port of [Holo Damage Indicator](https://github.com/tricube3/holo-damage-indicator): a client-side mod that shows customizable, animated damage and healing indicators above entities.
 
-> **Status:** the project scaffold is ready. The mod behavior itself is not ported yet.
+> **Status:** implementation is in progress. Settings, formatting, animations, tracking, and rendering are in place; damage/heal hook wiring is still being finished.
 
 The original mod is MIT licensed and is being ported feature by feature while keeping its copyright notice in [LICENSE](LICENSE). The Sunrise-specific port is licensed under PolyForm Noncommercial 1.0.0. The port keeps the original name; this repository and the Sunrise mod id add the `-sunrise`/`_sunrise` suffix because the original Minecraft Java mod is a separate project.
 
-## Planned features
+## Features
 
 - Damage and healing indicators rendered above the affected entity.
-- Multiple animation presets and configurable text formatting, including color codes.
-- Filtering of damage sources.
+- Four animation presets: stationary, rise, arc, and zoom out.
+- Configurable damage, critical-damage, and healing text with legacy color codes.
+- Damage-source filtering for all sources, players, or damage caused by the local player.
 - Client-only settings, shown on the mod's Options → Mods page.
+
+Because Sunrise has no string setting type, the three format templates are edited in `config/holo_damage_indicator_sunrise-client.toml`; the file is generated on first launch and reloaded when changed.
 
 ## Multiplayer
 
