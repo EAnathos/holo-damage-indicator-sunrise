@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a feature for the Sunrise port, usually one that matches the original mod.
+title: "feature: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What user problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: Corresponding behavior in the original mod
+      description: Link or describe the original behavior, if there is one.
+    validations:
+      required: false
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

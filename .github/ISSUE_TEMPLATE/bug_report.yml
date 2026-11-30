@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a reproducible issue with the Sunrise port of Holo Damage Indicator.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: input
+    id: sunrise-version
+    attributes:
+      label: Sunrise build
+      placeholder: "Build/version"
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the relevant damage source, indicator settings, and animation preset.
+      placeholder: "1. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: Note if this matches the original MIT mod.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove private information before sharing.
+    validations:
+      required: false
