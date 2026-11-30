@@ -5,7 +5,7 @@
 - [ ] Sunrise build and supported game version are correct in `sunrise-mod.toml`.
 - [ ] `cargo sunrise-mod check` and `cargo sunrise-mod build` succeed.
 - [ ] Run the in-game checks listed in [the development guide](development.md), including reset paths.
-- [ ] Confirm client-only installation and multiplayer behavior.
+- [ ] Confirm client-only fallback and optional server-assist multiplayer behavior, including that joining without the mod still works and that damage on creatures appears when the server has the mod.
 - [ ] Confirm the PolyForm Noncommercial notice and the original MIT notice/attribution are present in the package.
 - [ ] Update version/release notes through Sunrise's release tooling.
 - [ ] Verify icon, repository description, registry metadata, and README links.

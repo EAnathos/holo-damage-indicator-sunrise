@@ -31,6 +31,9 @@ cargo sunrise-mod hooks <term> --all
 
 ```text
 src/lib.rs                         Sunrise hooks and registration
+src/client.rs                      Client handler for server damage events
+src/network.rs                     Raw damage channel and payload codec
+src/server.rs                      Server damage/critical observation and delivery
 docs/architecture.md               Source mapping, API findings, implementation decisions
 assets/holo_damage_indicator_sunrise/lang/  Settings labels and language strings (planned)
 page/gallery/                      Registry screenshots
@@ -47,10 +50,11 @@ Use a separate Sunrise launcher instance with the mod enabled. Once the port is 
 3. Text formatting and color codes render as configured.
 4. Each animation preset animates and expires with its expected timing.
 5. Multiple simultaneous indicators do not overwrite or misplace each other.
-6. Critical hits follow the original mod's behavior.
-7. Indicators follow moving entities and disappear cleanly on entity removal, world change, and disconnect.
+6. Critical hits use the bold template when the server mod is present.
+7. Indicators stay above their target and disappear cleanly on entity removal, world change, and disconnect.
 8. Settings persist and the settings screen labels/tooltips are readable.
-9. Client-only installation works in a multiplayer world, subject to that server's rules.
+9. A client-only install still works in multiplayer, and joining a server without the mod is not refused.
+10. With the mod installed on the server, hitting a creature shows its damage number; other players within range see the same hit with their own source filter applied.
 
 Record the Sunrise build and selected settings when reporting a rendering issue.
 

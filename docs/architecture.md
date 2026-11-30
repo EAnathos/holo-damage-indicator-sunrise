@@ -14,11 +14,13 @@ The original Java modules and their intended Rust counterparts:
 | Original Java | Rust counterpart |
 | --- | --- |
 | `ModInit`, platform entrypoints | `src/lib.rs` — hook registration and lifecycle |
-| `DamageTracker`, `EntityHealthMixin`, `CritMixin` | `src/tracker.rs` — health deltas, source role, and crit markers |
+| `DamageTracker`, `EntityHealthMixin` | `src/tracker.rs` — health deltas; `src/server.rs` supplies authoritative hits when installed |
+| `CritMixin` | `src/server.rs` — `critical_hit` marker matched to the causing player |
 | `DamageRenderer` | `src/indicator.rs` — filtering, templates, and spawn jitter; rendering hook in `src/lib.rs` |
 | `DamageAnimations` | `src/animation.rs` — presets and tick-based motion |
 | `ComponentUtilsParser` | `src/text.rs` — color codes and styled spans |
 | `config/Config` | `src/settings.rs` plus `src/formats.rs` |
+| No upstream equivalent | `src/network.rs` + `src/client.rs` — optional raw damage channel |
 | `FullbrightState` | Not ported: the original flag was never read |
 
 ## Verified SDK behavior
@@ -34,20 +36,31 @@ For the pinned build in `sunrise-mod.toml`:
 - `DrawContext::text_scaled` preserves per-span ARGB colors, alpha fade, scale, and the shadow flag. Bold is approximated with a half-pixel second pass. A text background uses `DrawContext::fill`.
 - GUI text has no world-depth test. The projected-HUD route therefore cannot reproduce HologramAPI occlusion when `render_in_front` is disabled; the layer is placed above all HUD layers. World-space `WorldDrawContext::name_tag` would give depth/see-through behavior but cannot apply the configured scale, so it was not chosen.
 - `client_tick_post` advances animations and polls the local player's health. `entity_tick_listened` opts in to `entity_tick_post`, which polls health for other tracked entities where the client exposes it. `living_heal` supplies heal amounts; those are queued because the hook has no host for resolving entity positions. `client_level_unload` and `client_disconnecting` clear transient state.
+- `living_damage_post` supplies final health damage on the server. `critical_hit` supplies melee crit markers, `server_tick` flushes queued hits, and `server_stopped` clears them.
+- The server sends `holo_damage_indicator_sunrise:damage` as a raw play channel with `PlayerRef::send_payload`; the client reads it in `client_packet`. Raw channels are unnegotiated, so the package stays `side = "client"` and a server install is optional.
 
-## Client API limitations
+## Client API limitations and server assist
 
 The pinned SDK has no client-side damage or critical-hit hook. `living_damage_post`, `living_incoming_damage`, `living_damage_pre`, and `critical_hit` are server-only, and `critical_hit` does not carry a target id even there. The client also keeps health for only the local player; other entities' health reads normally return `None`.
 
-Consequences for this port:
+A client-only installation therefore still works from observed local health deltas and `living_heal`:
 
-- Damage amounts come from observed health deltas, as in the original, but exact damage events are unavailable. Zero-damage hits, shield-only hits, and absorption-only hits may be missed.
-- Damage source and critical flags cannot be detected on the client. Observed damage uses `SourceKind::None`, so the `SELF` and `PLAYER` source filters only show indicators when a future server-assisted port can supply a source. The critical format template is currently unused.
-- Heal indicators are produced from health deltas for the local player and from `living_heal` for other entities where that hook fires. The local player is deduplicated so a heal does not create two indicators.
-- Other entities' damage cannot be inferred from the client API. `render_living_pre` exposes the vanilla hurt flash but no amount, so it is deliberately not used to fabricate numbers.
-- `render_in_front` is stored with the settings but has no effect on GUI text, which has no world-depth test.
+- Damage from the local player's own health decrease uses `SourceKind::None`, so `SELF` and `PLAYER` filters do not match it. The critical template is unused in that mode.
+- Other entities' damage cannot be inferred from client health, and `render_living_pre` exposes only the hurt flash, not an amount.
 
-A fully faithful port of source attribution, critical indicators, and damage on arbitrary entities would require server-side code and a clientbound custom payload. That would change the client-only architecture and is intentionally out of scope.
+Installing the same mod on the server restores the missing inputs without requiring clients to change settings:
+
+- `container.health_damage()` matches the original's post-mitigation health delta. Hits that take no health are skipped, just as a zero health delta would be.
+- The causing entity id is classified per receiving player into `SourceKind`, which restores the original `SELF` (`you` dealt the damage) and `PLAYER` filters.
+- `critical_hit` has no target id; the acting player's id is matched to the next damage event with that cause. This approximates the original's global crit-particle marker and can misattribute simultaneous hits.
+- Hits are sent to players tracking the target within 64 blocks, matching the original tracker's radius. Client settings still apply the configured 30-block render distance, filtering, and lifetime.
+
+The client suppresses duplicate local health-delta damage for 20 ticks after a server damage event. Healing still comes from client health deltas and `living_heal`; the server does not send heals.
+
+Remaining differences that need no server data:
+
+- `render_in_front` is stored with the settings but has no effect on GUI text, which has no world-depth test. The original's HologramAPI see-through/occluded passes cannot be reproduced exactly.
+- GUI text is projected each frame rather than being a world-space hologram with a fixed spawn point, so a moving target's number follows it instead of staying where it was created.
 
 ## Compatibility notes
 

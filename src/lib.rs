@@ -3,20 +3,24 @@
 //! Damage/heal observation, animation, text formatting, and settings live in
 //! focused modules; Sunrise hooks at the edges read settings and feed the runtime.
 use mod_api::{
-    self, ClientDisconnectingEvent, ClientLevelUnloadEvent, ClientTickPostEvent, Config,
-    ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityRef,
-    EntityTickListenedEvent, EntityTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, HostSide,
-    LivingHealEvent, LoopContext, LoopSide, RegisterConfigsEvent, RegisterGuiLayersEvent,
-    Registrar, RegistrationContext,
+    self, ClientDisconnectingEvent, ClientLevelUnloadEvent, ClientPacketEvent, ClientTickPostEvent,
+    Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, CriticalHitEvent,
+    EntityRef, EntityTickListenedEvent, EntityTickPostEvent, Flow, GuiLayerDrawEvent, HitHost,
+    Hooks, HostSide, LivingDamagePostEvent, LivingHealEvent, LoopContext, LoopSide,
+    RegisterConfigsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, ServerHost,
+    ServerStoppedEvent, ServerTickEvent,
 };
 
 mod animation;
+mod client;
 mod config;
 mod formats;
 mod indicator;
+mod network;
 mod render;
 mod rng;
 mod runtime;
+mod server;
 mod settings;
 mod text;
 mod tracker;
@@ -28,6 +32,12 @@ struct Mod;
 impl Hooks for Mod {
     fn register(&self, registrar: &mut dyn Registrar, _context: &RegistrationContext) {
         settings::register(registrar);
+        // Raw (unnegotiated) so a server installation stays optional and vanilla
+        // clients can still join. Clients with this mod read it in `client_packet`.
+        registrar
+            .payload_handlers()
+            .registrar("1")
+            .play_raw(network::payload_id(), None);
     }
 
     fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
@@ -97,6 +107,26 @@ impl Hooks for Mod {
             runtime::with(|runtime| runtime.queue_heal(event.entity as u64, event.amount));
         }
         Flow::Continue
+    }
+
+    fn client_packet(&self, host: &mut dyn mod_api::ClientHost, event: &mut ClientPacketEvent<'_>) {
+        network::on_client_packet(host, event);
+    }
+
+    fn living_damage_post(&self, level: &mut dyn HitHost, event: &mut LivingDamagePostEvent<'_>) {
+        server::on_living_damage_post(level, event);
+    }
+
+    fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
+        server::on_critical_hit(host, event);
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        server::on_server_tick(host, event);
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        let _ = runtime::with(|runtime| runtime.clear_server());
     }
 
     fn client_disconnecting(

@@ -5,6 +5,7 @@
 
 use crate::config::{Config, SourceKind};
 use crate::indicator::{self, Indicator};
+use crate::server::PendingDamage;
 use crate::tracker::{DamageTracker, HealthChange};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -17,6 +18,10 @@ pub struct Runtime {
     pending_heals: Vec<(u64, f32)>,
     tick: u64,
     seed_counter: u64,
+    server_tick: u64,
+    pending_server_damage: Vec<PendingDamage>,
+    pending_critical: Option<(i32, u64)>,
+    last_server_damage_tick: Option<u64>,
 }
 
 static RUNTIME: OnceLock<Mutex<Runtime>> = OnceLock::new();
@@ -74,6 +79,12 @@ impl Runtime {
             .tracker
             .update(entity_id, health, max_health, true, source, tick)
         {
+            // With server assist installed the authoritative event already
+            // produced this damage indicator. The health reading still updates
+            // the tracker baseline, but must not spawn a duplicate.
+            if matches!(change, HealthChange::Damage { .. }) && self.server_assist_active() {
+                return;
+            }
             self.observe(
                 change,
                 config,
@@ -89,6 +100,53 @@ impl Runtime {
     #[allow(dead_code)]
     pub fn mark_critical(&mut self, entity_id: u64) {
         self.tracker.mark_critical(entity_id);
+    }
+
+    /// Remembers a damage event observed by the optional server assist.
+    pub fn queue_server_damage(&mut self, damage: PendingDamage) {
+        self.pending_server_damage.push(damage);
+    }
+
+    /// Takes all queued server damage events for delivery.
+    pub fn take_server_damage(&mut self) -> Vec<PendingDamage> {
+        std::mem::take(&mut self.pending_server_damage)
+    }
+
+    /// Marks the next hit from `actor` as critical, as the original's crit particles did.
+    pub fn mark_server_critical(&mut self, actor: Option<i32>) {
+        self.pending_critical = actor.map(|id| (id, self.server_tick));
+    }
+
+    /// Consumes a pending critical marker when this causing entity's hit arrives.
+    pub fn take_server_critical(&mut self, causing: i32) -> bool {
+        let Some((actor, tick)) = self.pending_critical else {
+            return false;
+        };
+        self.pending_critical = None;
+        actor == causing && self.server_tick.saturating_sub(tick) <= 5
+    }
+
+    /// Advances the server-side clock used to expire critical markers.
+    pub fn advance_server_tick(&mut self) {
+        self.server_tick = self.server_tick.saturating_add(1);
+    }
+
+    /// Marks that server damage is active so local health deltas are deduplicated.
+    pub fn mark_server_damage(&mut self) {
+        self.last_server_damage_tick = Some(self.tick);
+    }
+
+    /// Whether a recent server event means local damage is already covered.
+    fn server_assist_active(&self) -> bool {
+        self.last_server_damage_tick
+            .is_some_and(|tick| self.tick.saturating_sub(tick) <= 20)
+    }
+
+    /// Drops server-assist state when the server stops.
+    pub fn clear_server(&mut self) {
+        self.server_tick = 0;
+        self.pending_server_damage.clear();
+        self.pending_critical = None;
     }
 
     /// Queues a client-side heal event until a host can resolve its position.
@@ -130,6 +188,8 @@ impl Runtime {
         self.tracker.clear();
         self.indicators.clear();
         self.pending_heals.clear();
+        self.last_server_damage_tick = None;
+        self.clear_server();
     }
 
     fn next_seed(&mut self) -> u64 {
@@ -207,6 +267,81 @@ mod tests {
             false,
         );
         assert_eq!(runtime.indicators().len(), 1);
+    }
+
+    #[test]
+    fn server_damage_suppresses_a_duplicate_health_delta() {
+        let mut runtime = Runtime::default();
+        let config = Config::default();
+        runtime.observe_health(
+            1,
+            20.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            false,
+        );
+        runtime.mark_server_damage();
+        runtime.observe_health(
+            1,
+            18.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            true,
+        );
+        assert!(runtime.indicators().is_empty());
+    }
+
+    #[test]
+    fn health_deltas_work_again_after_server_assist_expires() {
+        let mut runtime = Runtime::default();
+        let config = Config::default();
+        runtime.observe_health(
+            1,
+            20.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            false,
+        );
+        runtime.mark_server_damage();
+        for _ in 0..21 {
+            runtime.advance_tick();
+        }
+        runtime.observe_health(
+            1,
+            18.0,
+            20.0,
+            SourceKind::None,
+            &config,
+            [0.0; 3],
+            1.0,
+            false,
+        );
+        assert_eq!(runtime.indicators().len(), 1);
+    }
+
+    #[test]
+    fn server_critical_markers_expire() {
+        let mut runtime = Runtime::default();
+        runtime.mark_server_critical(Some(4));
+        runtime.advance_server_tick();
+        runtime.advance_server_tick();
+        assert!(runtime.take_server_critical(4));
+        assert!(!runtime.take_server_critical(4));
+
+        runtime.mark_server_critical(Some(4));
+        for _ in 0..6 {
+            runtime.advance_server_tick();
+        }
+        assert!(!runtime.take_server_critical(4));
     }
 
     #[test]

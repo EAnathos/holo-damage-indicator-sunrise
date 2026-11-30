@@ -84,6 +84,26 @@ pub enum SourceKind {
 }
 
 impl SourceKind {
+    /// Stable index sent in the server-assist payload.
+    pub const fn to_payload(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Player => 1,
+            Self::LocalPlayer => 2,
+            Self::Other => 3,
+        }
+    }
+
+    /// Decodes a server-assist index, treating unknown values as no source.
+    pub const fn from_payload(index: u8) -> Self {
+        match index {
+            1 => Self::Player,
+            2 => Self::LocalPlayer,
+            3 => Self::Other,
+            _ => Self::None,
+        }
+    }
+
     pub fn matches(self, filter: DamageSourceFilter) -> bool {
         match filter {
             DamageSourceFilter::All => true,
@@ -182,6 +202,19 @@ mod tests {
         assert!(!SourceKind::Player.matches(DamageSourceFilter::SelfPlayer));
         assert!(SourceKind::Player.matches(DamageSourceFilter::Player));
         assert!(!SourceKind::Other.matches(DamageSourceFilter::Player));
+    }
+
+    #[test]
+    fn source_kind_survives_the_payload_index() {
+        for kind in [
+            SourceKind::None,
+            SourceKind::Player,
+            SourceKind::LocalPlayer,
+            SourceKind::Other,
+        ] {
+            assert_eq!(SourceKind::from_payload(kind.to_payload()), kind);
+        }
+        assert_eq!(SourceKind::from_payload(255), SourceKind::None);
     }
 
     #[test]
