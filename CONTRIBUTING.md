@@ -67,4 +67,4 @@ Releases are prepared from a clean `main` checkout using Sunrise's release tooli
 
 ## License
 
-By submitting a contribution, you agree that it can be distributed under this repository's [MIT License](../LICENSE). Only submit code, text, and assets that you have the right to contribute.
+By submitting Sunrise-specific contributions, you agree that they can be distributed under this repository's [PolyForm Noncommercial License 1.0.0](../LICENSE). Original Holo Damage Indicator code and assets keep their [MIT license notice](../LICENSE). Only submit code, text, and assets that you have the right to contribute.

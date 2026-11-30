@@ -6,7 +6,7 @@
 - [ ] `cargo sunrise-mod check` and `cargo sunrise-mod build` succeed.
 - [ ] Run the in-game checks listed in [the development guide](development.md), including reset paths.
 - [ ] Confirm client-only installation and multiplayer behavior.
-- [ ] Confirm the MIT notice and original author attribution are present in the package.
+- [ ] Confirm the PolyForm Noncommercial notice and the original MIT notice/attribution are present in the package.
 - [ ] Update version/release notes through Sunrise's release tooling.
 - [ ] Verify icon, repository description, registry metadata, and README links.
 - [ ] Confirm the published package contains no local SDK or build artifacts.

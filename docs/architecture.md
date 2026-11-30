@@ -2,7 +2,7 @@
 
 ## Scope and decisions
 
-- This repository ports [tricube3/holo-damage-indicator](https://github.com/tricube3/holo-damage-indicator) to Sunrise. The original source is MIT licensed; its copyright notice is preserved in [LICENSE](../LICENSE).
+- This repository ports [tricube3/holo-damage-indicator](https://github.com/tricube3/holo-damage-indicator) to Sunrise. The original source is MIT licensed; its copyright notice is preserved in [LICENSE](../LICENSE). New Sunrise-specific work is licensed under PolyForm Noncommercial 1.0.0.
 - Mod side: client only. The server does not install, configure, or enforce the indicators.
 - The original Java implementation relies on Fabric/Forge/NeoForge mixins, HologramAPI, and Craft Config Lib. Those do not exist on Sunrise, so behavior is reimplemented with Sunrise hooks, client settings, and rendering APIs rather than by translating Java calls one-to-one.
 - Keep timing, formatting, filtering, and animation logic in plain Rust functions and test those without the game. Keep Sunrise event/host calls at the edges.

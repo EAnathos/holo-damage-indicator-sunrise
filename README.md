@@ -4,7 +4,7 @@ A Sunrise port of [Holo Damage Indicator](https://github.com/tricube3/holo-damag
 
 > **Status:** the project scaffold is ready. The mod behavior itself is not ported yet.
 
-The original mod is MIT licensed and is being ported feature by feature while keeping its copyright notice in [LICENSE](LICENSE). The port keeps the original name; this repository and the Sunrise mod id add the `-sunrise`/`_sunrise` suffix because the original Minecraft Java mod is a separate project.
+The original mod is MIT licensed and is being ported feature by feature while keeping its copyright notice in [LICENSE](LICENSE). The Sunrise-specific port is licensed under PolyForm Noncommercial 1.0.0. The port keeps the original name; this repository and the Sunrise mod id add the `-sunrise`/`_sunrise` suffix because the original Minecraft Java mod is a separate project.
 
 ## Planned features
 
@@ -30,4 +30,4 @@ Build with `cargo sunrise-mod check` and `cargo sunrise-mod build`. The package 
 
 Original mod by [tricube3](https://github.com/tricube3), under the [MIT License](https://github.com/tricube3/holo-damage-indicator/blob/master/LICENSE). Sunrise port by EAnathos.
 
-Code and documentation in this repository are distributed under the [MIT License](LICENSE), including the original copyright notices.
+Sunrise-specific code and documentation are distributed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Original Holo Damage Indicator code and assets remain under the [MIT License](https://github.com/tricube3/holo-damage-indicator/blob/master/LICENSE), with the original notice preserved in [LICENSE](LICENSE).

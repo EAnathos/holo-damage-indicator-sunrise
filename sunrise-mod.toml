@@ -3,7 +3,7 @@ name = "Holo Damage Indicator"
 version = "0.1.0"
 description = "Client-sided, customizable and animated damage indicators when entities take damage or heal."
 authors = ["tricube3", "EAnathos"]
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
 side = "client"
 
