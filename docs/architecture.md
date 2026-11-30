@@ -11,21 +11,27 @@
 
 The original Java modules and their intended Rust counterparts:
 
-| Original Java | Planned Rust counterpart |
+| Original Java | Rust counterpart |
 | --- | --- |
 | `ModInit`, platform entrypoints | `src/lib.rs` — hook registration and lifecycle |
-| `DamageTracker`, `EntityHealthMixin`, `CritMixin` | damage/heal observation module — detect health changes, sources, and critical hits |
-| `DamageRenderer` | render module — indicator placement, text, color, and layering |
-| `DamageAnimations` | animation module — presets and time-based motion |
-| `ComponentUtilsParser` | text formatting module — color codes and component parsing |
-| `config/Config` | Sunrise client settings plus a small Rust config adapter |
-| `FullbrightState` | render-state helper, only if the pinned API needs it |
-
-Exact module boundaries may change once the pinned SDK's hooks have been inspected.
+| `DamageTracker`, `EntityHealthMixin`, `CritMixin` | `src/tracker.rs` — health deltas, source role, and crit markers |
+| `DamageRenderer` | `src/indicator.rs` — filtering, templates, and spawn jitter; rendering hook in `src/lib.rs` |
+| `DamageAnimations` | `src/animation.rs` — presets and tick-based motion |
+| `ComponentUtilsParser` | `src/text.rs` — color codes and styled spans |
+| `config/Config` | `src/settings.rs` plus `src/formats.rs` |
+| `FullbrightState` | Not ported: the original flag was never read |
 
 ## Verified SDK behavior
 
-To be filled in during implementation. Use `cargo sunrise-mod hooks <term> --all` against the pinned build in `sunrise-mod.toml` to confirm the available damage, render, settings, and client hooks. Do not assume a NeoForge counterpart exists just because the original mod used it.
+For the pinned build in `sunrise-mod.toml`:
+
+- Client settings are registered with `SettingSpec` in `Hooks::register` and read with `ClientHost::setting_bool`, `setting_choice`, and `setting_f64`. Sunrise has no integer or string setting kind (SDK `content/mod_settings.rs:116-276`, `host/config.rs:180-205`).
+- Integer options are registered as ranges with `step = 1.0` and rounded back to integers when read.
+- The three format strings cannot be Options-page settings. They are read from a generated client TOML config, `config/holo_damage_indicator_sunrise-client.toml`, via `register_configs`, `config_loading`, and `config_reloading`. Reloading is mtime-polled by the game.
+- Setting keys must be lowercase ASCII with `_`, `-`, `.`, or digits and at most 64 bytes. Label and tooltip strings are translation keys under `assets/holo_damage_indicator_sunrise/lang/en_us.json`.
+- Indicator drawing uses a mod-owned GUI layer: `register_gui_layers` adds `holo_damage_indicator_sunrise:indicators`, and `gui_layer_draw` receives a `DrawContext` for that layer.
+
+Damage, heal, and critical-hit hooks still need to be selected from the pinned hook catalog before wiring observation into `src/lib.rs`. Do not assume a NeoForge counterpart exists just because the original mod used it.
 
 ## Compatibility notes
 

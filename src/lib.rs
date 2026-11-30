@@ -1,31 +1,66 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Native Sunrise port of Holo Damage Indicator.
+//!
+//! Damage/heal observation, animation, text formatting, and settings live in
+//! focused modules; Sunrise hooks at the edges read settings and feed the runtime.
+use mod_api::{
+    self, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, Hooks,
+    HostSide, RegisterConfigsEvent, Registrar, RegistrationContext,
+};
+
+mod animation;
+mod config;
+mod formats;
+mod indicator;
+mod rng;
+mod settings;
+mod text;
+mod tracker;
 
 #[derive(Default)]
 struct Mod;
 
 #[mod_api::sunrise_mod]
 impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+    fn register(&self, registrar: &mut dyn Registrar, _context: &RegistrationContext) {
+        settings::register(registrar);
+    }
+
+    fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
+        event.configs.push(Config::new(
+            settings::MOD_ID,
+            ConfigKind::Client,
+            formats::default_config_text(),
+        ));
+    }
+
+    fn config_loading(&self, _host: HostSide, event: &mut ConfigLoadingEvent<'_>) {
+        load_config(event.config);
+    }
+
+    fn config_reloading(&self, _host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
+        load_config(event.config);
     }
 }
 
-fn greeting(player: &str) -> String {
-    format!("holo_damage_indicator_sunrise says hello, {player}!")
+fn is_our_config(mod_id: &str, file: &str) -> bool {
+    mod_id == settings::MOD_ID && file == format!("{}-client.toml", settings::MOD_ID)
 }
 
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
+fn load_config(config: &ConfigFile) {
+    if is_our_config(&config.mod_id, &config.file) {
+        formats::replace(&config.text);
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "holo_damage_indicator_sunrise says hello, Alex!");
+    fn only_the_own_client_config_is_accepted() {
+        let file = format!("{}-client.toml", settings::MOD_ID);
+        assert!(is_our_config(settings::MOD_ID, &file));
+        assert!(!is_our_config("other_mod", &file));
+        assert!(!is_our_config(settings::MOD_ID, "other-file.toml"));
     }
 }
